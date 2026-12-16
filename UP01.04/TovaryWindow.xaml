@@ -1,0 +1,61 @@
+<Window x:Class="UP01._04.TovaryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://siteoforigin:,,,/image/Icon.ico"
+        Title="Список товаров"
+        Height="760"
+        Width="1050"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Times New Roman"
+        Background="White">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#7FFF00" Padding="12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Image Width="80" Height="80" Stretch="Uniform" Source="pack://siteoforigin:,,,/image/Icon.png"/>
+
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="TitleText" Text="Список товаров" FontSize="24"/>
+                    <TextBlock x:Name="RoleText" FontSize="16" Margin="0,4,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="FioText" FontSize="16" HorizontalAlignment="Right"/>
+                    <Button x:Name="OrdersButton" Content="Заказы" Margin="0,8,0,0" Padding="16,6" Background="White" FontSize="16" Visibility="Collapsed" Click="OrdersButton_Click"/>
+                    <Button Content="Назад" Margin="0,8,0,0" Padding="16,6" Background="#00FA9A" FontSize="16" Click="BackButton_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <StackPanel x:Name="FilterPanel" Grid.Row="1" Margin="10,10,10,0">
+            <TextBlock TextWrapping="Wrap" Text="Поиск сразу по всем текстовым полям. Можно ввести несколько слов, например: ботинки kari"/>
+            <TextBox x:Name="SearchBox" Margin="0,4,0,8" Padding="4" FontSize="16" TextChanged="SearchBox_TextChanged"/>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Поставщик" VerticalAlignment="Center" FontSize="16"/>
+                <ComboBox x:Name="SupplierFilterBox" Width="220" Margin="8,0,16,0" FontSize="16" DisplayMemberPath="Name" SelectionChanged="Filter_SelectionChanged"/>
+                <TextBlock Text="Сортировка" VerticalAlignment="Center" FontSize="16"/>
+                <ComboBox x:Name="SortBox" Width="280" Margin="8,0,16,0" FontSize="16" SelectionChanged="Filter_SelectionChanged">
+                    <ComboBoxItem Content="Без сортировки"/>
+                    <ComboBoxItem Content="Количество по возрастанию"/>
+                    <ComboBoxItem Content="Количество по убыванию"/>
+                </ComboBox>
+                <Button x:Name="AddButton" Content="Добавить товар" Padding="12,6" Background="#00FA9A" FontSize="16" Click="AddButton_Click"/>
+            </StackPanel>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="CardsPanel" Margin="10"/>
+        </ScrollViewer>
+    </Grid>
+</Window>

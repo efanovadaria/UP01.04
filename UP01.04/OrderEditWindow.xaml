@@ -1,0 +1,42 @@
+<Window x:Class="UP01._04.OrderEditWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://siteoforigin:,,,/image/Icon.ico"
+        Title="Заказ"
+        Height="560"
+        Width="520"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Times New Roman"
+        Background="White">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="#7FFF00" Padding="12">
+            <TextBlock x:Name="HeaderText" Text="Заказ" FontSize="22"/>
+        </Border>
+
+        <StackPanel Grid.Row="1" Margin="16">
+            <TextBlock Text="Артикул"/>
+            <TextBox x:Name="ArticleBox" Margin="0,4,0,10" Padding="4" ToolTip="Целое число, например 911"/>
+
+            <TextBlock Text="Статус заказа"/>
+            <ComboBox x:Name="StatusBox" Margin="0,4,0,10" Padding="4" DisplayMemberPath="Name" ToolTip="Выберите статус из списка"/>
+
+            <TextBlock Text="Адрес пункта выдачи"/>
+            <ComboBox x:Name="PvzBox" Margin="0,4,0,10" Padding="4" DisplayMemberPath="Name" ToolTip="Выберите адрес из списка"/>
+
+            <TextBlock Text="Дата заказа"/>
+            <DatePicker x:Name="OrderDatePicker" Margin="0,4,0,10" ToolTip="Выберите дату в календаре"/>
+
+            <TextBlock Text="Дата выдачи"/>
+            <DatePicker x:Name="IssueDatePicker" Margin="0,4,0,10" ToolTip="Дата, когда заказ выдан. На списке она показана как дата доставки"/>
+
+            <Button Content="Сохранить" Padding="10" Background="#00FA9A" FontSize="16" Click="SaveButton_Click"/>
+            <Button x:Name="DeleteButton" Content="Удалить заказ" Margin="0,8,0,0" Padding="10" FontSize="16" Click="DeleteButton_Click"/>
+            <Button Content="Назад" Margin="0,8,0,0" Padding="10" FontSize="16" Click="BackButton_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
