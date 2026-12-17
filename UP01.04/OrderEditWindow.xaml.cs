@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using Microsoft.EntityFrameworkCore;
 using UP01._04.Models;
 
@@ -53,6 +54,34 @@ namespace UP01._04
                 StatusBox.ItemsSource = db.Statuses.OrderBy(item => item.Name).ToList();
                 PvzBox.ItemsSource = db.Pvzs.OrderBy(item => item.Name).ToList();
 
+                foreach (Tovar tovar in db.Tovars.OrderBy(item => item.Name).ToList())
+                {
+                    StackPanel row = new StackPanel();
+                    row.Orientation = Orientation.Horizontal;
+                    row.Margin = new Thickness(0, 4, 0, 4);
+
+                    CheckBox box = new CheckBox();
+                    box.Content = tovar.Name + " (" + tovar.Articul + ")";
+                    box.Tag = tovar.Id;
+                    box.Width = 320;
+                    box.VerticalAlignment = VerticalAlignment.Center;
+                    box.FontSize = 16;
+                    box.Checked += TovarBox_Changed;
+                    box.Unchecked += TovarBox_Changed;
+
+                    TextBox countBox = new TextBox();
+                    countBox.Width = 50;
+                    countBox.Margin = new Thickness(8, 0, 0, 0);
+                    countBox.Padding = new Thickness(4, 2, 4, 2);
+                    countBox.Text = "1";
+                    countBox.IsEnabled = false;
+                    countBox.ToolTip = "Сколько штук заказать";
+
+                    row.Children.Add(box);
+                    row.Children.Add(countBox);
+                    TovaryPanel.Children.Add(row);
+                }
+
                 if (orderId == null && db.Orders.Any())
                 {
                     int nextKod = db.Orders.Max(item => item.Kod) + 1;
@@ -106,6 +135,23 @@ namespace UP01._04
                         PvzBox.SelectedItem = pvz;
                     }
                 }
+
+                List<OrderProduct> lines = db.OrderProducts.Where(item => item.Idorder == order.Id).ToList();
+                foreach (StackPanel row in TovaryPanel.Children)
+                {
+                    CheckBox box = (CheckBox)row.Children[0];
+                    TextBox countBox = (TextBox)row.Children[1];
+                    int tovarId = (int)box.Tag;
+                    foreach (OrderProduct line in lines)
+                    {
+                        if (line.Idtovar == tovarId)
+                        {
+                            box.IsChecked = true;
+                            countBox.Text = line.Count.ToString();
+                            countBox.IsEnabled = true;
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -142,6 +188,12 @@ namespace UP01._04
             if (IssueDatePicker.SelectedDate == null)
             {
                 MessageBox.Show("Выберите дату выдачи в календаре. На списке заказов она показана как дата доставки.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            List<OrderLine>? lines = ReadLines();
+            if (lines == null)
+            {
                 return;
             }
 
@@ -196,6 +248,7 @@ namespace UP01._04
                 order.Idpvz = pvz.Id;
                 order.DateOrder = OrderDatePicker.SelectedDate.Value;
                 order.DateDelivered = IssueDatePicker.SelectedDate.Value;
+                SaveLines(db, order, lines);
                 db.SaveChanges();
             }
             catch (Exception ex)
@@ -207,6 +260,108 @@ namespace UP01._04
             listWindow.LoadOrders();
             MessageBox.Show("Заказ сохранён. Список заказов уже обновлён.", "Информация", MessageBoxButton.OK, MessageBoxImage.Information);
             this.Close();
+        }
+
+        private void TovarBox_Changed(object sender, RoutedEventArgs e)
+        {
+            CheckBox box = (CheckBox)sender;
+            StackPanel row = (StackPanel)box.Parent;
+            TextBox countBox = (TextBox)row.Children[1];
+            if (box.IsChecked == true)
+            {
+                countBox.IsEnabled = true;
+            }
+            else
+            {
+                countBox.IsEnabled = false;
+            }
+        }
+
+        private List<OrderLine>? ReadLines()
+        {
+            List<OrderLine> result = new List<OrderLine>();
+            foreach (StackPanel row in TovaryPanel.Children)
+            {
+                CheckBox box = (CheckBox)row.Children[0];
+                if (box.IsChecked != true)
+                {
+                    continue;
+                }
+
+                TextBox countBox = (TextBox)row.Children[1];
+                bool ok = int.TryParse(countBox.Text.Trim(), out int count);
+                if (ok == false || count < 1)
+                {
+                    MessageBox.Show("Для товара «" + box.Content + "» введите количество от 1. Пример: 2. Ноль, пустое поле и буквы не подходят.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return null;
+                }
+
+                OrderLine line = new OrderLine();
+                line.TovarId = (int)box.Tag;
+                line.Count = count;
+                result.Add(line);
+            }
+
+            if (result.Count == 0)
+            {
+                MessageBox.Show("Отметьте хотя бы один товар и укажите, сколько штук заказать.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+                return null;
+            }
+
+            return result;
+        }
+
+        private void SaveLines(ShopShoesContext db, Order order, List<OrderLine> selected)
+        {
+            List<OrderProduct> lines = db.OrderProducts.Where(item => item.Idorder == order.Id).ToList();
+            foreach (OrderProduct line in lines)
+            {
+                bool keep = false;
+                foreach (OrderLine item in selected)
+                {
+                    if (item.TovarId == line.Idtovar)
+                    {
+                        keep = true;
+                    }
+                }
+
+                if (keep == false)
+                {
+                    db.OrderProducts.Remove(line);
+                }
+            }
+
+            foreach (OrderLine item in selected)
+            {
+                OrderProduct? found = null;
+                foreach (OrderProduct line in lines)
+                {
+                    if (line.Idtovar == item.TovarId)
+                    {
+                        found = line;
+                    }
+                }
+
+                if (found == null)
+                {
+                    OrderProduct created = new OrderProduct();
+                    created.Idorder = order.Id;
+                    created.IdorderNavigation = order;
+                    created.Idtovar = item.TovarId;
+                    created.Count = item.Count;
+                    db.OrderProducts.Add(created);
+                }
+                else
+                {
+                    found.Count = item.Count;
+                }
+            }
+        }
+
+        private class OrderLine
+        {
+            public int TovarId;
+            public int Count;
         }
 
         private void DeleteButton_Click(object sender, RoutedEventArgs e)

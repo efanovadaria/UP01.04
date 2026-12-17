@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using Microsoft.EntityFrameworkCore;
 using UP01._04.Models;
@@ -42,7 +43,6 @@ namespace UP01._04
                 IdLabel.Visibility = Visibility.Collapsed;
                 IdBox.Visibility = Visibility.Collapsed;
                 DeleteButton.Visibility = Visibility.Collapsed;
-                CountBox.Text = "0";
                 SaleBox.Text = "0";
             }
             else
@@ -63,6 +63,33 @@ namespace UP01._04
                 CategoryBox.ItemsSource = db.Categories.OrderBy(item => item.Name).ToList();
                 ManufactureBox.ItemsSource = db.Manufactures.OrderBy(item => item.Name).ToList();
                 SupplierBox.ItemsSource = db.Suppliers.OrderBy(item => item.Name).ToList();
+
+                foreach (var size in db.Sizes.OrderBy(item => item.Sizes).ToList())
+                {
+                    StackPanel row = new StackPanel();
+                    row.Orientation = Orientation.Horizontal;
+                    row.Margin = new Thickness(0, 4, 16, 4);
+
+                    CheckBox box = new CheckBox();
+                    box.Content = size.Sizes.ToString("0.#");
+                    box.Tag = size.Id;
+                    box.VerticalAlignment = VerticalAlignment.Center;
+                    box.FontSize = 16;
+                    box.Checked += SizeBox_Changed;
+                    box.Unchecked += SizeBox_Changed;
+
+                    TextBox countBox = new TextBox();
+                    countBox.Width = 50;
+                    countBox.Margin = new Thickness(6, 0, 0, 0);
+                    countBox.Padding = new Thickness(4, 2, 4, 2);
+                    countBox.Text = "0";
+                    countBox.IsEnabled = false;
+                    countBox.ToolTip = "Сколько штук размера " + box.Content + " на складе";
+
+                    row.Children.Add(box);
+                    row.Children.Add(countBox);
+                    SizesPanel.Children.Add(row);
+                }
             }
             catch (Exception ex)
             {
@@ -80,7 +107,7 @@ namespace UP01._04
             try
             {
                 ShopShoesContext db = new ShopShoesContext();
-                Tovar? tovar = db.Tovars.Include(item => item.ProductStocks).FirstOrDefault(item => item.Id == tovarId.Value);
+                Tovar? tovar = db.Tovars.Include(item => item.ProductStocks).Include(item => item.Idsizes).FirstOrDefault(item => item.Id == tovarId.Value);
                 if (tovar == null)
                 {
                     MessageBox.Show("Товар не найден. Вернитесь назад и обновите список.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -118,13 +145,35 @@ namespace UP01._04
                 oldPhoto = tovar.Photo;
                 PhotoImage.Source = LoadPhoto(tovar.Photo);
 
-                int count = 0;
-                foreach (ProductStock stock in tovar.ProductStocks)
+                foreach (StackPanel row in SizesPanel.Children)
                 {
-                    count = count + stock.Stock;
-                }
+                    CheckBox box = (CheckBox)row.Children[0];
+                    TextBox countBox = (TextBox)row.Children[1];
+                    int sizeId = (int)box.Tag;
+                    bool selected = false;
+                    int count = 0;
 
-                CountBox.Text = count.ToString();
+                    foreach (var size in tovar.Idsizes)
+                    {
+                        if (size.Id == sizeId)
+                        {
+                            selected = true;
+                        }
+                    }
+
+                    foreach (ProductStock stock in tovar.ProductStocks)
+                    {
+                        if (stock.Idsizes == sizeId)
+                        {
+                            selected = true;
+                            count = count + stock.Stock;
+                        }
+                    }
+
+                    box.IsChecked = selected;
+                    countBox.Text = count.ToString();
+                    countBox.IsEnabled = selected;
+                }
             }
             catch (Exception ex)
             {
@@ -239,9 +288,9 @@ namespace UP01._04
                 return;
             }
 
-            if (int.TryParse(CountBox.Text.Trim(), out int count) == false || count < 0)
+            List<SizeCount>? selectedSizes = ReadSizeCounts();
+            if (selectedSizes == null)
             {
-                MessageBox.Show("Количество на складе — целое число от 0 и больше. Дробные и отрицательные значения нельзя. Пример: 5.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -277,7 +326,7 @@ namespace UP01._04
                 }
                 else
                 {
-                    Tovar? found = db.Tovars.FirstOrDefault(item => item.Id == tovarId.Value);
+                    Tovar? found = db.Tovars.Include(item => item.Idsizes).FirstOrDefault(item => item.Id == tovarId.Value);
                     if (found == null)
                     {
                         MessageBox.Show("Товар уже удалён. Нажмите «Назад» и откройте список снова.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -302,7 +351,8 @@ namespace UP01._04
                     tovar.Photo = createdPhoto;
                 }
 
-                SaveStock(db, tovar, count);
+                SaveSizes(db, tovar, selectedSizes);
+                SaveStock(db, tovar, selectedSizes);
                 db.SaveChanges();
             }
             catch (Exception ex)
@@ -329,54 +379,164 @@ namespace UP01._04
             this.Close();
         }
 
-        // В форме одно число, поэтому новый остаток записываем в первую строку склада.
-        // Если число не меняли, размеры на складе не трогаем.
-        private void SaveStock(ShopShoesContext db, Tovar tovar, int count)
+        private void SizeBox_Changed(object sender, RoutedEventArgs e)
         {
-            List<ProductStock> stocks = db.ProductStocks.Where(item => item.Idtovar == tovar.Id).OrderBy(item => item.Id).ToList();
-            if (stocks.Count == 0)
+            CheckBox box = (CheckBox)sender;
+            StackPanel row = (StackPanel)box.Parent;
+            TextBox countBox = (TextBox)row.Children[1];
+            if (box.IsChecked == true)
+            {
+                countBox.IsEnabled = true;
+            }
+            else
+            {
+                countBox.IsEnabled = false;
+            }
+        }
+
+        private List<SizeCount>? ReadSizeCounts()
+        {
+            List<SizeCount> result = new List<SizeCount>();
+            foreach (StackPanel row in SizesPanel.Children)
+            {
+                CheckBox box = (CheckBox)row.Children[0];
+                if (box.IsChecked != true)
+                {
+                    continue;
+                }
+
+                TextBox countBox = (TextBox)row.Children[1];
+                bool ok = int.TryParse(countBox.Text.Trim(), out int count);
+                if (ok == false || count < 0)
+                {
+                    MessageBox.Show("Для размера " + box.Content + " введите целое количество от 0. Пример: 5. Пустое поле и буквы не подходят.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return null;
+                }
+
+                SizeCount item = new SizeCount();
+                item.SizeId = (int)box.Tag;
+                item.Count = count;
+                result.Add(item);
+            }
+
+            if (result.Count == 0)
+            {
+                MessageBox.Show("Отметьте хотя бы один размер и укажите его количество. Без размера товар сохранить нельзя.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+                return null;
+            }
+
+            return result;
+        }
+
+        private void SaveSizes(ShopShoesContext db, Tovar tovar, List<SizeCount> selected)
+        {
+            tovar.Idsizes.Clear();
+            foreach (SizeCount item in selected)
             {
                 // Size без var путается с размером окна WPF.
-                var size = db.Sizes.OrderBy(item => item.Id).FirstOrDefault();
-                if (size == null)
-                {
-                    throw new Exception("В базе нет ни одного размера, количество записать некуда.");
-                }
-
-                int stockId = 1;
-                if (db.ProductStocks.Any())
-                {
-                    stockId = db.ProductStocks.Max(item => item.Id) + 1;
-                }
-
-                ProductStock stock = new ProductStock();
-                stock.Id = stockId;
-                stock.Idtovar = tovar.Id;
-                stock.IdtovarNavigation = tovar;
-                stock.Idsizes = size.Id;
-                stock.Stock = count;
-                db.ProductStocks.Add(stock);
-                return;
+                var size = db.Sizes.First(row => row.Id == item.SizeId);
+                tovar.Idsizes.Add(size);
             }
+        }
 
-            int oldCount = 0;
+        // У каждого отмеченного размера своё количество. Снятый размер со склада убирается.
+        private void SaveStock(ShopShoesContext db, Tovar tovar, List<SizeCount> selected)
+        {
+            List<ProductStock> stocks = db.ProductStocks.Where(item => item.Idtovar == tovar.Id).ToList();
+            List<ProductStock> remove = new List<ProductStock>();
             foreach (ProductStock stock in stocks)
             {
-                oldCount = oldCount + stock.Stock;
+                bool keep = false;
+                foreach (SizeCount item in selected)
+                {
+                    if (item.SizeId == stock.Idsizes)
+                    {
+                        keep = true;
+                    }
+                }
+
+                if (keep == false)
+                {
+                    remove.Add(stock);
+                }
             }
 
-            if (oldCount == count)
+            foreach (ProductStock stock in remove)
             {
-                return;
+                db.ProductStocks.Remove(stock);
+                stocks.Remove(stock);
             }
 
-            stocks[0].Stock = count;
-            int index = 1;
-            while (index < stocks.Count)
+            foreach (SizeCount item in selected)
             {
-                stocks[index].Stock = 0;
-                index = index + 1;
+                ProductStock? found = null;
+                foreach (ProductStock stock in stocks)
+                {
+                    if (stock.Idsizes != item.SizeId)
+                    {
+                        continue;
+                    }
+
+                    if (found == null)
+                    {
+                        found = stock;
+                    }
+                    else
+                    {
+                        remove.Add(stock);
+                    }
+                }
+
+                if (found == null)
+                {
+                    ProductStock created = new ProductStock();
+                    created.Id = NextStockId(db, stocks);
+                    created.Idtovar = tovar.Id;
+                    created.IdtovarNavigation = tovar;
+                    created.Idsizes = item.SizeId;
+                    created.Stock = item.Count;
+                    db.ProductStocks.Add(created);
+                    stocks.Add(created);
+                }
+                else
+                {
+                    found.Stock = item.Count;
+                }
             }
+
+            foreach (ProductStock stock in remove)
+            {
+                if (stocks.Contains(stock))
+                {
+                    db.ProductStocks.Remove(stock);
+                    stocks.Remove(stock);
+                }
+            }
+        }
+
+        private class SizeCount
+        {
+            public int SizeId;
+            public int Count;
+        }
+
+        private int NextStockId(ShopShoesContext db, List<ProductStock> stocks)
+        {
+            int stockId = 1;
+            if (db.ProductStocks.Any())
+            {
+                stockId = db.ProductStocks.Max(item => item.Id) + 1;
+            }
+
+            foreach (ProductStock stock in stocks)
+            {
+                if (stock.Id >= stockId)
+                {
+                    stockId = stock.Id + 1;
+                }
+            }
+
+            return stockId;
         }
 
         private BitmapImage LoadPhoto(string? photo)

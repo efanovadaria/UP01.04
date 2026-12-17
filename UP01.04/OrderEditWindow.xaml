@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Icon="pack://siteoforigin:,,,/image/Icon.ico"
         Title="Заказ"
-        Height="560"
+        Height="700"
         Width="520"
         WindowStartupLocation="CenterScreen"
         FontFamily="Times New Roman"
@@ -18,7 +18,8 @@
             <TextBlock x:Name="HeaderText" Text="Заказ" FontSize="22"/>
         </Border>
 
-        <StackPanel Grid.Row="1" Margin="16">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16">
             <TextBlock Text="Артикул"/>
             <TextBox x:Name="ArticleBox" Margin="0,4,0,10" Padding="4" ToolTip="Целое число, например 911"/>
 
@@ -34,9 +35,14 @@
             <TextBlock Text="Дата выдачи"/>
             <DatePicker x:Name="IssueDatePicker" Margin="0,4,0,10" ToolTip="Дата, когда заказ выдан. На списке она показана как дата доставки"/>
 
+            <TextBlock Text="Товары"/>
+            <TextBlock Margin="0,2,0,4" TextWrapping="Wrap" Text="Отметьте товар и напишите, сколько штук заказать."/>
+            <StackPanel x:Name="TovaryPanel" Margin="0,0,0,10"/>
+
             <Button Content="Сохранить" Padding="10" Background="#00FA9A" FontSize="16" Click="SaveButton_Click"/>
             <Button x:Name="DeleteButton" Content="Удалить заказ" Margin="0,8,0,0" Padding="10" FontSize="16" Click="DeleteButton_Click"/>
             <Button Content="Назад" Margin="0,8,0,0" Padding="10" FontSize="16" Click="BackButton_Click"/>
         </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Window>

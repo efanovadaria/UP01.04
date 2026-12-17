@@ -126,6 +126,7 @@ namespace UP01._04
                 query = query.Include(item => item.IdmanufactureNavigation);
                 query = query.Include(item => item.IdsupplierNavigation);
                 query = query.Include(item => item.ProductStocks);
+                query = query.Include(item => item.Idsizes);
                 allTovars = query.ToList();
             }
             catch (Exception ex)
@@ -309,6 +310,7 @@ namespace UP01._04
             AddPrice(info, cena, novayaCena, skidka);
             AddLine(info, "Единица измерения:", tovar.EdinizaIzmerenia);
             AddLine(info, "Количество на складе:", kolichestvo.ToString());
+            AddLine(info, "Размеры:", SizesText(tovar));
             AddLine(info, "Скидка:", skidka.ToString("0.##") + "%");
             Grid.SetColumn(info, 1);
 
@@ -349,6 +351,54 @@ namespace UP01._04
             image.EndInit();
             image.Freeze();
             return image;
+        }
+
+        private string SizesText(Tovar tovar)
+        {
+            List<double> numbers = new List<double>();
+            foreach (var size in tovar.Idsizes)
+            {
+                if (numbers.Contains(size.Sizes) == false)
+                {
+                    numbers.Add(size.Sizes);
+                }
+            }
+
+            numbers.Sort();
+            if (numbers.Count == 0)
+            {
+                return "нет";
+            }
+
+            string text = "";
+            foreach (double number in numbers)
+            {
+                int count = 0;
+                foreach (var size in tovar.Idsizes)
+                {
+                    if (size.Sizes != number)
+                    {
+                        continue;
+                    }
+
+                    foreach (ProductStock stock in tovar.ProductStocks)
+                    {
+                        if (stock.Idsizes == size.Id)
+                        {
+                            count = count + stock.Stock;
+                        }
+                    }
+                }
+
+                if (text != "")
+                {
+                    text = text + ", ";
+                }
+
+                text = text + number.ToString("0.#") + " — " + count + " шт.";
+            }
+
+            return text;
         }
 
         private void AddLine(StackPanel panel, string label, string value)

@@ -48,8 +48,9 @@
                 <TextBlock Text="Единица измерения"/>
                 <TextBox x:Name="UnitBox" MaxLength="255" Margin="0,4,0,10" Padding="4" ToolTip="Например: шт."/>
 
-                <TextBlock Text="Количество на складе"/>
-                <TextBox x:Name="CountBox" Margin="0,4,0,10" Padding="4" ToolTip="Целое число от 0"/>
+                <TextBlock Text="Размеры и количество на складе"/>
+                <TextBlock Margin="0,2,0,4" TextWrapping="Wrap" Text="Отметьте размер и рядом напишите, сколько штук этого размера лежит на складе."/>
+                <WrapPanel x:Name="SizesPanel" Margin="0,0,0,10"/>
 
                 <TextBlock Text="Скидка, %"/>
                 <TextBox x:Name="SaleBox" Margin="0,4,0,10" Padding="4" ToolTip="Проценты от 0 до 100, например 15"/>
